@@ -2,6 +2,8 @@
 
 I built this Docker Compose stack to monitor my Rocky Linux homelab. When a service slows down, I want to see whether the host is running short on resources, a container is consuming more than usual, or the service has stopped responding.
 
+See the [architecture](docs/architecture.md), [Flask dashboard](dashboard/app.py) and [Kubernetes lab](kubernetes/nginx).
+
 ## How monitoring works
 
 Prometheus collects metrics every 15 seconds from three targets defined in [prometheus.yml](prometheus/prometheus.yml). Grafana queries Prometheus so I can compare host and container activity over the same time period. Uptime Kuma checks service availability independently.
@@ -13,6 +15,7 @@ Prometheus collects metrics every 15 seconds from three targets defined in [prom
 | Prometheus | 9090 | Store metrics, run PromQL queries and check scrape targets |
 | Grafana | 3000 | Visualize trends and investigate spikes |
 | Uptime Kuma | 3001 | Check whether configured endpoints respond |
+| Flask dashboard | 5000 | View host utilization and service checks together |
 
 ## Run the stack
 
@@ -29,7 +32,7 @@ Set `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` in the local `.env` file b
 
 ```bash
 docker compose config --quiet
-docker compose up -d
+docker compose up -d --build
 docker compose ps
 ```
 
@@ -39,6 +42,25 @@ docker compose ps
 2. Run `up` in Prometheus. Expect a value of `1` for each job — `prometheus`, `rocky-linux` and `docker-containers`.
 3. In [Grafana](http://localhost:3000), add Prometheus as a data source using `http://prometheus:9090`. Grafana reaches Prometheus by its Compose service name on the monitoring network.
 4. In [Uptime Kuma](http://localhost:3001), finish account setup and add an HTTP monitor for `http://grafana:3000/api/health`.
+5. Open the [operations dashboard](http://localhost:5000). Refresh to collect a new snapshot. Missing metrics show as **N/A**. The Node Exporter status reflects the last scrape. Service cards report HTTP reachability. Keep this unauthenticated dashboard on a trusted network.
+
+## Build and validation
+
+The [GitLab pipeline](.gitlab-ci.yml) checks Python syntax, installs dependencies and validates the Nginx manifests with kubeconform. A Docker-in-Docker runner with TLS and registry access builds the Flask image and pushes it with the commit SHA as its tag. GitHub hosts the source copy. GitHub pushes do not trigger this GitLab pipeline.
+
+## Kubernetes lab
+
+I use a separate Nginx deployment to practice replica management and service discovery. In a disposable Minikube cluster, confirm the current context before applying the manifests. The NodePort service exposes Nginx on a cluster-assigned port.
+
+```bash
+kubectl config current-context
+kubectl apply -f kubernetes/nginx/
+kubectl rollout status deployment/nginx-demo
+kubectl get pods -l app=nginx-demo
+minikube service nginx-demo --url
+```
+
+Remove the demo with `kubectl delete -f kubernetes/nginx/` when finished.
 
 ## Investigate a slowdown
 

@@ -69,6 +69,18 @@ services:
     networks:
       - monitoring
 
+  dashboard:
+    build: ./dashboard
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-Rocky Linux}
+    ports:
+      - "5000:5000"
+    networks:
+      - monitoring
+    depends_on:
+      - prometheus
+
 networks:
   monitoring:
     driver: bridge

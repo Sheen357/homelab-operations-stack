@@ -40,6 +40,8 @@ This project provides monitoring and service-availability visibility for a Rocky
 - Administrative dashboards are accessed through the home network or Tailscale.
 - Persistent monitoring data is stored in Docker volumes on the Rocky Linux VM.
 
-## Version 1 Scope
+## Dashboard and delivery
 
-Version 1 monitors only the Rocky Linux VM and containers running on that VM. Windows monitoring, centralized logging, network-device monitoring, and automated alert delivery are future enhancements.
+The Flask dashboard shares the monitoring bridge network. Each page request queries Prometheus for host metrics and checks four HTTP endpoints. The browser opens service links on the same hostname using the published ports. The dashboard has no authentication of its own. Limit access to trusted clients.
+
+Compose builds the dashboard from local source. The GitLab pipeline separately publishes an image tagged with the commit SHA. The Nginx Kubernetes lab runs independently of Compose and uses a NodePort Service.
